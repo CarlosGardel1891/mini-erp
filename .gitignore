@@ -20,3 +20,6 @@ dist/
 !.vscode/extensions.json
 *.env
 .env*
+
+# Angular build copied into the API for local runs
+backend/src/MiniErp.Api/wwwroot/
