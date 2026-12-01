@@ -7,6 +7,7 @@
 #
 # Requirements: Azure CLI (`az login` done), openssl, python3.
 # Usage: ./infra/deploy.sh [resource-group] [location] [github-owner/repo]
+#   DATABASE_PROVIDER=Sqlite ./infra/deploy.sh ...   # no Azure SQL (e.g. Azure for Students Starter)
 set -euo pipefail
 
 RG="${1:-rg-mini-erp}"
@@ -20,7 +21,9 @@ echo "Subscription: $(az account show --query name -o tsv) ($SUBSCRIPTION_ID)"
 
 # New subscriptions often don't have these providers registered yet.
 az provider register --namespace Microsoft.Web --wait
-az provider register --namespace Microsoft.Sql --wait
+if [[ "${DATABASE_PROVIDER:-AzureSql}" == AzureSql ]]; then
+  az provider register --namespace Microsoft.Sql --wait
+fi
 
 echo "==> Resource group $RG in $LOCATION"
 az group create --name "$RG" --location "$LOCATION" --output none
@@ -28,6 +31,8 @@ az group create --name "$RG" --location "$LOCATION" --output none
 # Generated secrets. The SQL password needs upper, lower, digit and symbol.
 export SQL_ADMIN_PASSWORD="${SQL_ADMIN_PASSWORD:-Me$(openssl rand -hex 12)!}"
 export JWT_KEY="${JWT_KEY:-$(openssl rand -base64 48)}"
+export DATABASE_PROVIDER="${DATABASE_PROVIDER:-AzureSql}"
+echo "Database: $DATABASE_PROVIDER"
 
 echo "==> Deploying infrastructure (takes a few minutes)"
 OUTPUTS="$(az deployment group create \

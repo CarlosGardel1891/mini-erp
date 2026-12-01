@@ -14,12 +14,18 @@ param appName string = 'minierp-${uniqueString(resourceGroup().id)}'
 @allowed([ 'F1', 'B1', 'B2', 'S1' ])
 param appServiceSku string = 'F1'
 
+@description('AzureSql: Azure SQL Database (free offer). Sqlite: database file on the App Service persistent /home share, for subscriptions without Azure SQL (e.g. Azure for Students Starter).')
+@allowed([ 'AzureSql', 'Sqlite' ])
+param databaseProvider string = 'AzureSql'
+
+var useAzureSql = databaseProvider == 'AzureSql'
+
 @description('SQL Server administrator login.')
 param sqlAdminLogin string = 'minierpadmin'
 
 @secure()
-@description('SQL Server administrator password.')
-param sqlAdminPassword string
+@description('SQL Server administrator password (ignored for Sqlite).')
+param sqlAdminPassword string = ''
 
 @secure()
 @description('JWT signing key (at least 32 characters).')
@@ -35,7 +41,7 @@ param seedDemoData bool = true
 var tags = { app: 'mini-erp' }
 
 // ---------- Azure SQL ----------
-resource sqlServer 'Microsoft.Sql/servers@2023-08-01-preview' = {
+resource sqlServer 'Microsoft.Sql/servers@2023-08-01-preview' = if (useAzureSql) {
   name: '${appName}-sql'
   location: location
   tags: tags
@@ -48,7 +54,7 @@ resource sqlServer 'Microsoft.Sql/servers@2023-08-01-preview' = {
 }
 
 // The special 0.0.0.0 rule lets Azure services (App Service) reach the server.
-resource allowAzure 'Microsoft.Sql/servers/firewallRules@2023-08-01-preview' = {
+resource allowAzure 'Microsoft.Sql/servers/firewallRules@2023-08-01-preview' = if (useAzureSql) {
   parent: sqlServer
   name: 'AllowAzureServices'
   properties: {
@@ -57,7 +63,7 @@ resource allowAzure 'Microsoft.Sql/servers/firewallRules@2023-08-01-preview' = {
   }
 }
 
-resource sqlDb 'Microsoft.Sql/servers/databases@2023-08-01-preview' = {
+resource sqlDb 'Microsoft.Sql/servers/databases@2023-08-01-preview' = if (useAzureSql) {
   parent: sqlServer
   name: 'MiniErp'
   location: location
@@ -92,7 +98,9 @@ resource plan 'Microsoft.Web/serverfarms@2023-12-01' = {
   }
 }
 
-var connectionString = 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Initial Catalog=${sqlDb.name};User ID=${sqlAdminLogin};Password=${sqlAdminPassword};Encrypt=True;TrustServerCertificate=False;Connection Timeout=60;'
+var connectionString = useAzureSql
+  ? 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Initial Catalog=MiniErp;User ID=${sqlAdminLogin};Password=${sqlAdminPassword};Encrypt=True;TrustServerCertificate=False;Connection Timeout=60;'
+  : 'Data Source=/home/minierp.db' // /home is persistent storage on App Service Linux
 
 resource web 'Microsoft.Web/sites@2023-12-01' = {
   name: appName
@@ -112,7 +120,7 @@ resource web 'Microsoft.Web/sites@2023-12-01' = {
       healthCheckPath: '/health'
       appSettings: [
         { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
-        { name: 'Database__Provider', value: 'SqlServer' }
+        { name: 'Database__Provider', value: useAzureSql ? 'SqlServer' : 'Sqlite' }
         { name: 'ConnectionStrings__Default', value: connectionString }
         { name: 'Jwt__Key', value: jwtKey }
         { name: 'Seed__DemoData', value: string(seedDemoData) }
@@ -124,4 +132,4 @@ resource web 'Microsoft.Web/sites@2023-12-01' = {
 
 output webAppName string = web.name
 output url string = 'https://${web.properties.defaultHostName}'
-output sqlServerFqdn string = sqlServer.properties.fullyQualifiedDomainName
+output sqlServerFqdn string = useAzureSql ? sqlServer.properties.fullyQualifiedDomainName : ''

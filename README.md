@@ -107,6 +107,12 @@ One-time setup (requires the Azure CLI and `az login`):
 ./infra/deploy.sh rg-mini-erp brazilsouth CarlosGardel1891/mini-erp
 ```
 
+On a subscription without Azure SQL (for example *Azure for Students Starter*), deploy with SQLite stored on the App Service's persistent `/home` share instead. It is still $0 and fine for a demo:
+
+```bash
+DATABASE_PROVIDER=Sqlite ./infra/deploy.sh rg-mini-erp eastus2 CarlosGardel1891/mini-erp
+```
+
 The script deploys the Bicep template, generates the SQL password and JWT key, and creates an Entra ID app with a **federated credential** so GitHub Actions can log in to Azure via **OIDC**, without any stored password. Its role is limited to *Website Contributor* on this one web app. It prints three secrets (`AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`) and one variable (`AZURE_WEBAPP_NAME`) to add under *Settings → Secrets and variables → Actions*.
 
 After that, every push to `main` runs [`deploy.yml`](.github/workflows/deploy.yml): build Angular, run the tests, publish the API with the SPA inside, deploy to App Service and smoke-test `/health`. The database schema is migrated on startup.
