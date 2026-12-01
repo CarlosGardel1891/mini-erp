@@ -1,0 +1,22 @@
+# .NET
+bin/
+obj/
+*.user
+*.db
+*.db-shm
+*.db-wal
+TestResults/
+.vs/
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+
+# Misc
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.env
+.env*
